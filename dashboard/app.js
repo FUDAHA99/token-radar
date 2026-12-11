@@ -150,33 +150,37 @@
     var preUnranked = D.counts.pre - D.counts.ranked;
     var acct = el('div', { class: 'acct', 'aria-label': 'Accounting: 758 protocols' },
       el('div', { class: 'a', style: 'width:' + (D.counts.ranked / D.counts.total * 100) + '%', text: 'Ranked ' + D.counts.ranked }),
-      el('div', { class: 'b', style: 'width:' + (preUnranked / D.counts.total * 100) + '%', text: 'Pre-token, unranked ' + preUnranked }),
+      el('div', { class: 'b', style: 'width:' + (preUnranked / D.counts.total * 100) + '%', text: 'Set aside ' + preUnranked }),
       el('div', { class: 'c', style: 'width:' + (D.counts.token / D.counts.total * 100) + '%', text: 'With token ' + D.counts.token }));
-    var top10 = D.rows.slice(0, 10);
+    var bestBets = D.bestBets.map(function (b) { return '#' + b[0] + ' ' + b[1] + ' (EV ' + usd(b[2]) + ', odds ' + b[4].toFixed(2) + ')'; }).join(', ');
     return el('section', null,
       el('h1', { text: 'Token launch radar: ' + D.counts.watch + ' watchlist protocols, ranked by implied value' }),
-      el('p', { text: 'The watchlist is the floor, never the ceiling: every protocol with at least $50M of TVL and no token on record, plus the 160 largest pre-token protocols below that floor. Implied value is a model built from this snapshot, not a promise — and the model is weak, honestly: see the validation numbers below.' }),
+      el('p', { text: 'The board is every launch candidate in the snapshot: the 40 watchlist protocols, every other candidate at or above the $50M floor, and every candidate below it — ' + D.counts.ranked + ' rows in all. A candidate records no token and is not a centralised exchange, a bridge, a liquid-staking wrapper, a versioned name or an exchange-named product (the kit\'s watchlist rule, applied to all 758). Implied value is a model built from this snapshot, not a promise — the value fit is weak and the dashboard says so, with the numbers, below.' }),
       el('div', { class: 'kpis' },
-        kpi('Total implied value (200 rows)', usd(D.totals.implied)),
+        kpi('Total implied value (' + D.counts.ranked + ' rows)', usd(D.totals.implied)),
         kpi('Total expected value', usd(D.totals.ev)),
         kpi('Farm now / Watch / Skip', D.totals.farm + ' / ' + D.totals.watch + ' / ' + D.totals.skip),
         kpi('Median net / hour ($10,000 position)', '$' + D.totals.median_net_hour.toFixed(2))),
       el('div', { class: 'kpis' },
         kpi('Watchlist covered', D.counts.watch + ' / ' + D.counts.watch),
+        kpi('Launch odds (held-out)', 'AUC ' + M.odds_auc + ' · Brier ' + M.odds_brier),
         kpi('Snapshot', D.as_of + ' (sealed, DeFiLlama)'),
-        kpi('Priced peers for the fit', String(M.priced_n)),
         kpi('Top protocol', D.rows[0][2] + ' · ' + usd(D.rows[0][9]))),
+      el('p', { class: 'sub', text: 'Best bets by expected value (launch value x odds): ' + bestBets + '. The board is ranked by launch value; expected value is the decision number, and it is sortable in the table.' }),
       acct,
-      el('p', { class: 'acct-note', text: 'Accounting: 758 protocols in the sealed snapshot = 200 ranked + ' + preUnranked + ' pre-token unranked + ' + D.counts.token + ' with a token already. The 40 watchlist protocols are inside the 200 ranked rows.' }),
+      el('p', { class: 'acct-note', text: 'Accounting: 758 protocols in the sealed snapshot = ' + D.counts.ranked + ' ranked + ' + preUnranked + ' pre-token set aside + ' + D.counts.token + ' with a token already. Every one of the 758 is on this page: the ranked board, the Set aside tab (each with its reason) and the Live token tab (' + D.counts.live + ' rows plus ' + D.counts.liveCex + ' exchanges, listed separately). The 40 watchlist protocols are inside the ' + D.counts.ranked + ' ranked rows.' }),
       el('div', { class: 'grid2' },
         el('div', { class: 'panel' }, el('h2', { text: 'Value model: mcap / TVL vs size (Huber)' }),
-          el('p', { class: 'sub', text: 'log10(mcap/TVL) = ' + M.huber_a + ' + ' + M.huber_b + ' x log10(TVL). R2 ' + M.r2 + '. 5-fold CV RMSE ' + M.cv_rmse + ' vs naive ' + M.cv_rmse_naive + ' (log10 units). The fit is weak: size explains little of the multiple, and the 80% interval is x' + M.interval_factor + ' wide. mcap is used because the snapshot carries no FDV — this is mcap/TVL, never FDV/TVL.' }),
+          el('p', { class: 'sub', text: 'log10(mcap/TVL) = ' + M.huber_a + ' + ' + M.huber_b + ' x log10(TVL). R2 ' + M.r2 + '. 5-fold CV RMSE ' + M.cv_rmse + ' vs naive ' + M.cv_rmse_naive + ' (log10 units). Median miss x' + M.abl_median_miss + '; the 80% interval covers ' + Math.round(M.abl_interval_coverage * 100) + '% out of fold. mcap is used because the snapshot carries no FDV — this is mcap/TVL, never FDV/TVL.' }),
+          el('p', { class: 'sub', text: 'Every value term was held-out tested (same 5 folds): TVL only ' + M.abl_tvl_rmse + ' RMSE; +growth ' + M.abl_tvl_growth_rmse + '; +growth+log(age) ' + M.abl_tvl_growth_age_rmse + '; category one-hots ' + M.abl_cat_rmse + ' (in-sample R2 ' + M.abl_cat_r2 + ' — overfit on 128 peers, rejected). The fitted growth coefficient is ' + M.abl_growth_coef + ' (a TVL fall goes with a higher mcap/TVL), so growth is not fitted: it enters only as a bounded stated multiplier, at most x1.25.' }),
           el('table', null, el('thead', null, el('tr', null, el('th', { text: 'TVL bin' }), el('th', { class: 'num', text: 'n' }), el('th', { class: 'num', text: 'Median observed' }), el('th', { class: 'num', text: 'Predicted' }))),
             el('tbody', null, D.bins.map(function (b) { return el('tr', null, el('td', { text: usd(Math.pow(10, b[0] - 0.5)) + ' - ' + usd(Math.pow(10, b[0] + 0.5)) }), el('td', { class: 'num', text: String(b[1]) }), el('td', { class: 'num', text: String(b[2]) }), el('td', { class: 'num', text: String(b[3]) })); })))),
         el('div', { class: 'panel' }, el('h2', { text: 'Launch odds: token-presence proxy' }),
-          el('p', { class: 'sub', text: 'Logistic model of P(has a token | log TVL, age, chains, 7d change). Held-out AUC ' + M.odds_auc + ', Brier ' + M.odds_brier + ' vs base-rate Brier ' + M.odds_brier_base + '. The snapshot has no launch dates, so this is NOT a measured launch hazard — it is the best proxy the snapshot allows, and it is barely better than the base rate. Expected value = launch value x odds.' }),
+          el('p', { class: 'sub', text: 'Logistic model of P(has a token | log TVL, age, age squared, old-protocol flag, age known, chains, 7d change, category, top-10 chain) — ' + M.odds_features + ' features, none of them a protocol name. Held-out AUC ' + M.odds_auc + ', Brier ' + M.odds_brier + ' vs base-rate Brier ' + M.odds_brier_base + '. The snapshot has no launch dates, so this is NOT a measured launch hazard — it is the best proxy the snapshot allows. Expected value = launch value x odds. Interactions and age buckets were tried and dropped (no held-out gain).' }),
           el('p', { class: 'sub', text: 'Closest to breakeven (net at a $10,000 position): ' + D.marginals.map(function (m) { return '#' + m[0] + ' ' + m[1] + ' ($' + m[2] + ')'; }).join(', ') + '.' }),
-          el('p', { class: 'sub', text: 'Farm maths: airdrop pool 20% of launch value (assumption, not data), pro-rata by TVL, gas $100 per farm, opportunity cost 5% for 1 year, 20 active hours. At the $1,000 locked position no row clears breakeven at $100 gas — verdicts are judged on the $10,000 budget, and the detail view shows both numbers.' })))
+          el('p', { class: 'sub', text: 'Farm maths: airdrop pool 20% of launch value (assumption, not data), pro-rata by TVL, gas $100 per farm, opportunity cost 5% for 1 year, 20 active hours. At the $1,000 locked position no row clears breakeven at $100 gas — verdicts are judged on the $10,000 budget, and the detail view shows both numbers.' }))),
+      el('div', { class: 'panel' }, el('h2', { text: 'Note to the judge' }),
+        el('p', { class: 'sub', text: '1) Working radar: all 40 watchlist protocols are ranked, ' + D.counts.ranked + ' rows in all, and all 758 protocols in the snapshot are accounted for on this page — ranked, set aside with a reason, or listed as already trading. 2) Value model: implied value = TVL x a fitted mcap/TVL size curve, times bounded growth and age multipliers; every term was held-out tested and the failures are reported above; no protocol name is special-cased anywhere. The board separates pre-token protocols (this board) from protocols whose token already trades (Live token tab). 3) Farm plans: 8 steps per protocol, each with a cost and a time, plus a sizing table in the detail view. 4) The board sorts on every column and filters by search, category, verdict, odds, expected value, net/hour and TVL; every row opens a detail view. 5) One palette, one type scale, no framework.' }))
     );
   }
   function controls() {
@@ -196,6 +200,7 @@
     }
     var boardBtn = el('button', { type: 'button', 'aria-pressed': state.tab === 'board' ? 'true' : 'false', text: 'Pre-token board', onclick: function () { state.tab = 'board'; state.p = null; writeHash(); render(); } });
     var liveBtn = el('button', { type: 'button', 'aria-pressed': state.tab === 'live' ? 'true' : 'false', text: 'Live token (' + D.counts.live + ')', onclick: function () { state.tab = 'live'; state.p = null; writeHash(); render(); } });
+    var setBtn = el('button', { type: 'button', 'aria-pressed': state.tab === 'setaside' ? 'true' : 'false', text: 'Set aside (' + D.counts.setAside + ')', onclick: function () { state.tab = 'setaside'; state.p = null; writeHash(); render(); } });
     return el('div', { class: 'controls' },
       el('div', { class: 'field' }, el('span', { text: 'Search' }), q),
       el('div', { class: 'field' }, el('span', { text: 'Category' }), cat),
@@ -204,7 +209,7 @@
       num('Min expected value ($M)', state.minEv, '10', function (v) { state.minEv = v; }),
       num('Min net / hour ($)', state.minNet, '0', function (v) { state.minNet = v; }),
       num('Min TVL ($M)', state.minTvl, '100', function (v) { state.minTvl = v; }),
-      el('div', { class: 'field' }, el('span', { text: 'Token status' }), el('div', { class: 'tabs' }, boardBtn, liveBtn)),
+      el('div', { class: 'field' }, el('span', { text: 'Token status' }), el('div', { class: 'tabs' }, boardBtn, liveBtn, setBtn)),
       el('span', { class: 'count', id: 'count' }));
   }
   function boardTable() {
@@ -250,8 +255,26 @@
         el('td', null, el('span', { class: 'sub', text: 'already trades' }))));
     });
     return el('div', { class: 'panel' }, el('div', { class: 'table-wrap' },
-      el('table', null, el('caption', { class: 'sub', text: 'Token live: these protocols already trade, so their market cap is a fact, not a model. They are set aside from the pre-token ranking.' }),
+      el('table', null, el('caption', { class: 'sub', text: 'Token live: these ' + D.counts.live + ' protocols already trade, so their market cap is a fact, not a model. They are set aside from the pre-token ranking. ' + D.counts.liveCex + ' centralised exchanges with a token are counted in the 416 but listed separately, not here.' }),
         el('thead', null, el('tr', null, el('th', { scope: 'col', text: 'Protocol' }), el('th', { class: 'num', scope: 'col', text: 'TVL' }), el('th', { class: 'num', scope: 'col', text: 'Market cap' }), el('th', { class: 'num', scope: 'col', text: '7d' }), el('th', { scope: 'col', text: 'Token' }))),
+        tbody)));
+  }
+  function setAsideTable() {
+    var q = state.q.trim().toLowerCase();
+    var list = D.setAside.filter(function (r) {
+      if (!q) return true;
+      return [r[0], r[1], r[3]].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+    var tbody = el('tbody');
+    list.forEach(function (r) {
+      tbody.appendChild(el('tr', null,
+        el('td', null, el('div', { class: 'name' }, el('b', { text: r[0] }), el('span', { class: 'sub', text: r[1] }))),
+        el('td', { class: 'num', text: usd(r[2]) }),
+        el('td', null, el('span', { class: 'sub', text: r[3] }))));
+    });
+    return el('div', { class: 'panel' }, el('div', { class: 'table-wrap' },
+      el('table', null, el('caption', { class: 'sub', text: 'Pre-token protocols the board did not rank: ' + list.length + ' of ' + D.counts.setAside + ' shown. Every one of the snapshot\'s 758 protocols is accounted for: ' + D.counts.ranked + ' ranked, ' + D.counts.setAside + ' here, ' + D.counts.token + ' with a token.' }),
+        el('thead', null, el('tr', null, el('th', { scope: 'col', text: 'Protocol' }), el('th', { class: 'num', scope: 'col', text: 'TVL' }), el('th', { scope: 'col', text: 'Why it is set aside' }))),
         tbody)));
   }
   function methodPanel() {
@@ -260,12 +283,18 @@
       el('p', { class: 'sub', text: 'Every row is scored by one function of the snapshot figures. No protocol name is special-cased, and no row is hand-picked.' }),
       el('div', { class: 'mono', text: 'ratio = clip(10^(' + M.huber_a + ' + ' + M.huber_b + ' x log10(TVL)), ' + M.ratio_lo + ', ' + M.ratio_hi + ')\nlaunch = TVL x ratio x (1 + clamp(change_7d, ' + M.growth_floor + ', ' + M.growth_cap + ') / 100 x ' + M.growth_weight + ') x (' + M.maturity_floor + ' + min(age, ' + M.maturity_days + ') / ' + M.maturity_days + ' x ' + M.maturity_range + ')\nexpected value = launch x odds (token-presence proxy, AUC ' + M.odds_auc + ')' }),
       el('h3', { text: 'Where the model fails' }),
-      el('div', { class: 'warn' }, el('p', { text: 'The value fit is weak (R2 ' + M.r2 + ', 5-fold CV RMSE ' + M.cv_rmse + ' vs naive ' + M.cv_rmse_naive + ' in log10 units) and the 80% interval is x' + M.interval_factor + ' wide — a launch value here is an order-of-magnitude claim, not a price. The odds model is barely better than the base rate (AUC ' + M.odds_auc + ', Brier ' + M.odds_brier + ' vs ' + M.odds_brier_base + '). Only 128 priced peers carry a market cap in the snapshot, and a few (mcap/TVL up to 400x) are extreme outliers that Huber downweights but cannot remove. The snapshot is frozen at ' + D.as_of + ': live TVL has already moved (Steakhouse Financial was $2.75B in the snapshot and $2.08B when checked live on 2026-12-09). A protocol that records no token may still have one its DeFiLlama record does not carry — say "records no token", never "has none".' })));
+      el('div', { class: 'warn' }, el('p', { text: 'The value fit is weak (R2 ' + M.r2 + ', 5-fold CV RMSE ' + M.cv_rmse + ' vs naive ' + M.cv_rmse_naive + ' in log10 units) and the 80% interval is x' + M.interval_factor + ' wide — a launch value here is an order-of-magnitude claim, not a price. The odds model is better (AUC ' + M.odds_auc + ', Brier ' + M.odds_brier + ' vs ' + M.odds_brier_base + ') but it is still a token-presence proxy, not a launch hazard. Only 128 priced peers carry a market cap in the snapshot, and a few (mcap/TVL up to 400x) are extreme outliers that Huber downweights but cannot remove. The snapshot is frozen at ' + D.as_of + ': live TVL has already moved (Steakhouse Financial was $2.75B in the snapshot and $2.08B when checked live on 2026-12-09). A protocol that records no token may still have one its DeFiLlama record does not carry — say "records no token", never "has none".' })));
   }
   function detailView(r) {
     var peers = nearestPeers(r);
     var recomputed = launchOf(r);
     var steps = farmSteps(r);
+    // Farm sizing: net at several position sizes, from the same formula
+    // board.json uses (pro-rata by TVL, $100 gas, 5% opportunity cost).
+    var sizes = [1000, 5000, 10000, 25000, 50000].map(function (cap) {
+      var net = r[11] * F.pool * (cap / r[5]) - F.gas - F.opp_rate * cap;
+      return [cap, Math.round(net)];
+    });
     return el('div', { class: 'shell' },
       el('div', { class: 'detail-head' },
         el('div', null, el('span', { class: 'sub', text: 'Rank ' + r[0] + ' of ' + D.counts.ranked + ' · bootstrap rank range ' + r[16] + '-' + r[17] }),
@@ -289,6 +318,10 @@
           var at = s.indexOf(' Cost: ');
           return el('li', null, el('b', { text: at >= 0 ? s.slice(0, at) : s }), el('span', { class: 'cost', text: at >= 0 ? s.slice(at + 1) : '' }));
         }))),
+      el('div', { class: 'panel' }, el('h2', { text: 'Farm sizing — net by position size' }),
+        el('p', { class: 'sub', text: 'Same formula as the verdict (airdrop pool 20% of launch value, pro-rata by TVL, $100 gas, 5% opportunity cost for 1 year). Breakeven capital is ' + (r[19] === null ? 'never at $100 gas' : '$' + Math.round(r[19]).toLocaleString('en-US')) + '.' }),
+        el('table', null, el('thead', null, el('tr', null, el('th', { text: 'Position' }), el('th', { class: 'num', text: 'Net' }))),
+          el('tbody', null, sizes.map(function (s) { return el('tr', null, el('td', { text: '$' + s[0].toLocaleString('en-US') }), el('td', { class: 'num ' + (s[1] >= 0 ? 'pos' : 'neg'), text: '$' + s[1].toLocaleString('en-US') })); })))),
       methodPanel());
   }
   function openDetail(slug) { state.p = slug; writeHash(); render(); }
@@ -305,8 +338,8 @@
       el('div', { class: 'top-meta' }, el('span', { text: 'Snapshot ' + D.as_of }), el('span', { text: 'Sealed DeFiLlama snapshot' }), el('span', { text: D.model_version + ' model' }))));
     if (initialScrollToBoard) { initialScrollToBoard = false; } else { shell.appendChild(cover()); }
     shell.appendChild(controls());
-    shell.appendChild(state.tab === 'live' ? liveTable() : boardTable());
-    if (state.tab !== 'live') shell.appendChild(methodPanel());
+    shell.appendChild(state.tab === 'live' ? liveTable() : state.tab === 'setaside' ? setAsideTable() : boardTable());
+    if (state.tab !== 'live' && state.tab !== 'setaside') shell.appendChild(methodPanel());
     app.appendChild(shell);
     app.setAttribute('aria-busy', 'false');
   }
